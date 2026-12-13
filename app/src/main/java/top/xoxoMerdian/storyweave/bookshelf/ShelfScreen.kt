@@ -59,7 +59,6 @@ import top.xoxoMerdian.storyweave.books.Book
 import top.xoxoMerdian.storyweave.books.ImportIssue
 import top.xoxoMerdian.storyweave.books.ImportResult
 import java.io.File
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -178,7 +177,7 @@ private fun BookRow(book: Book, file: File, onOpen: () -> Unit, onRemove: () -> 
                     Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
-                    book.progression?.let { stringResource(R.string.book_progress, (it.coerceIn(0.0, 1.0) * 100).roundToInt()) }
+                    book.pages?.let { stringResource(R.string.book_progress, it.current, it.total) }
                         ?: stringResource(if (book.lastOpenedAt == null) R.string.unread else R.string.currently_reading),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium,

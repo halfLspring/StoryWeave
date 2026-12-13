@@ -3,6 +3,7 @@ package top.xoxoMerdian.storyweave.reader
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -24,15 +25,16 @@ import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.commitNow
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONException
 import org.json.JSONObject
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
@@ -42,6 +44,7 @@ import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.Color
 import org.readium.r2.navigator.preferences.ColumnCount
+import org.readium.r2.navigator.preferences.ReadingProgression
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.ExperimentalReadiumApi
@@ -54,14 +57,19 @@ import org.readium.r2.shared.util.data.ReadError
 import top.xoxoMerdian.storyweave.R
 import top.xoxoMerdian.storyweave.StoryWeaveApplication
 import top.xoxoMerdian.storyweave.books.BookFormat
+import top.xoxoMerdian.storyweave.books.BookPages
+import top.xoxoMerdian.storyweave.books.PageLayout
 import top.xoxoMerdian.storyweave.ui.theme.Ink
 import top.xoxoMerdian.storyweave.ui.theme.NightInk
 import top.xoxoMerdian.storyweave.ui.theme.Paper
 import top.xoxoMerdian.storyweave.ui.theme.StoryWeaveTheme
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalReadiumApi::class)
 class ReaderActivity : FragmentActivity() {
+    private data class SavedPosition(val locator: Locator?, val pages: BookPages?, val layout: PageLayout?)
+
     private val app get() = application as StoryWeaveApplication
     private val id get() = intent.getStringExtra(bookIdExtra)
     private lateinit var pages: FragmentContainerView
@@ -69,7 +77,12 @@ class ReaderActivity : FragmentActivity() {
     private var navigator: EpubNavigatorFragment? = null
     private var openJob: Job? = null
     private var saveJob: Job? = null
-    private var lastSaved: Locator? = null
+    private var lastSaved: SavedPosition? = null
+    private var pageLocator: Locator? = null
+    private var pageTable: PageTable? = null
+    private var paginationJob: Job? = null
+    private var reflowJob: Job? = null
+    private var scaleAnchor: Locator? = null
     private var savedScale = 1.0
     private var renderingActive = false
     private var ui by mutableStateOf(ReaderState())
@@ -78,13 +91,20 @@ class ReaderActivity : FragmentActivity() {
         supportFragmentManager.fragmentFactory = EpubNavigatorFragment.createDummyFactory()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        supportFragmentManager.findFragmentByTag(readerTag)?.let { restored ->
+        // On recreation both the visible navigator and any in-flight page counter are dummy fragments.
+        supportFragmentManager.fragments.filterIsInstance<EpubNavigatorFragment>().forEach { restored ->
             supportFragmentManager.commitNow { remove(restored) }
         }
         supportFragmentManager.registerFragmentLifecycleCallbacks(webViewObserver, true)
 
         val root = FrameLayout(this).apply { setBackgroundColor(paperColor) }
         pages = FragmentContainerView(this).apply { id = R.id.reader_content }
+        pages.addOnLayoutChangeListener { _, _, _, _, _, oldLeft, oldTop, oldRight, oldBottom ->
+            if (pageTable != null && (pages.width != oldRight - oldLeft || pages.height != oldBottom - oldTop)) {
+                // Cancelling a page count removes a sibling view. Wait until the parent finishes layout.
+                pages.post { navigator?.let { reflow(it, it.currentLocator.value) } }
+            }
+        }
         val initialBarHeight = (57 * resources.displayMetrics.density).roundToInt()
         root.addView(pages, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
             topMargin = initialBarHeight
@@ -131,6 +151,7 @@ class ReaderActivity : FragmentActivity() {
 
     override fun onPause() {
         renderingActive = false
+        paginationJob?.cancel()
         setWebViewsActive(pages, active = false)
         saveJob?.cancel()
         saveLocation()
@@ -160,14 +181,24 @@ class ReaderActivity : FragmentActivity() {
                     app.library.epubBooks.open(source.file).also { pendingPublication = it }
                 }
                 val locator = source.book.locator?.let(::decodeLocator)
-                lastSaved = locator
+                lastSaved = SavedPosition(locator, source.book.pages, source.pageLayout)
                 savedScale = source.fontScale.coerceIn(0.75, 2.0)
-                ui = ui.copy(title = source.book.title, fontScale = savedScale, progression = source.book.progression)
-                val chapterPaths = epub.readingOrder.mapNotNullTo(hashSetOf()) { it.url().chapterPath }
+                ui = ui.copy(title = source.book.title, fontScale = savedScale)
+                val chapterIndices = epub.readingOrder.mapIndexed { index, link -> link.url() to index }.toMap()
+                val chapterPaths = chapterIndices.keys.mapNotNullTo(hashSetOf()) { it.chapterPath }
                 val failedChapterPaths = mutableSetOf<String>()
                 val factory = EpubNavigatorFactory(epub).createFragmentFactory(
                     initialLocator = locator,
                     initialPreferences = preferences(savedScale),
+                    paginationListener = object : EpubNavigatorFragment.PaginationListener {
+                        override fun onPageChanged(pageIndex: Int, totalPages: Int, locator: Locator) {
+                            if (!renderingActive || reflowJob?.isActive == true || totalPages < 1) return
+                            val chapter = chapterIndices[locator.href] ?: return
+                            ui = ui.copy(pageError = locator.href.chapterPath in failedChapterPaths)
+                            pageLocator = locator
+                            updatePage(epub, chapter, pageIndex, totalPages)
+                        }
+                    },
                     listener = object : EpubNavigatorFragment.Listener {
                         override fun onExternalLinkActivated(url: AbsoluteUrl) = Unit
 
@@ -197,7 +228,7 @@ class ReaderActivity : FragmentActivity() {
                 })
                 supportFragmentManager.commitNow {
                     setReorderingAllowed(true)
-                    add(R.id.reader_content, reader, readerTag)
+                    add(R.id.reader_content, reader)
                 }
                 publication = epub
                 pendingPublication = null
@@ -207,7 +238,6 @@ class ReaderActivity : FragmentActivity() {
                     chapters = if (source.book.format == BookFormat.EPUB) flattenContents(epub.tableOfContents) else emptyList(),
                 )
                 store { app.library.markOpened(source.book.id) }
-                observeLocation(reader, failedChapterPaths)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -219,22 +249,36 @@ class ReaderActivity : FragmentActivity() {
         }
     }
 
-    private fun observeLocation(reader: EpubNavigatorFragment, failedChapterPaths: Set<String>) {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                reader.currentLocator.collect { locator ->
-                    ui = ui.copy(
-                        progression = locator.locations.totalProgression ?: ui.progression,
-                        pageError = locator.href.chapterPath in failedChapterPaths,
-                    )
-                    if (locator == lastSaved) return@collect
-                    saveJob?.cancel()
-                    saveJob = lifecycleScope.launch {
-                        delay(700)
-                        saveLocation()
-                    }
+    private fun updatePage(epub: Publication, index: Int, pageIndex: Int, totalPages: Int) {
+        val viewport = "${pages.width}x${pages.height}@${resources.displayMetrics.densityDpi}"
+        val table = pageTable ?: PageTable(epub.readingOrder.size, ui.fontScale, viewport, lastSaved?.layout)
+            .also { pageTable = it }
+        val rightToLeft = navigator?.settings?.value?.readingProgression == ReadingProgression.RTL
+        table.show(index, pageIndex, totalPages, rightToLeft)
+        showProgress(table)
+        if (ui.pages == null && !ui.paginationFailed && paginationJob?.isActive != true) {
+            paginationJob = lifecycleScope.launch {
+                // Avoid starting a second layout pass for every tap in the font size dialog.
+                delay(250)
+                try {
+                    paginateChapters(epub, pages, preferences(ui.fontScale), table)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w("StoryWeave", "Could not paginate book", error)
                 }
+                showProgress(table)
+                if (ui.pages == null) ui = ui.copy(paginationFailed = true)
             }
+        }
+    }
+
+    private fun showProgress(table: PageTable) {
+        ui = ui.copy(pages = table.progress())
+        saveJob?.cancel()
+        saveJob = lifecycleScope.launch {
+            delay(700)
+            saveLocation()
         }
     }
 
@@ -242,14 +286,16 @@ class ReaderActivity : FragmentActivity() {
 
     private fun saveLocation() {
         val bookId = id ?: return
-        val location = navigator?.currentLocator?.value ?: return
-        if (location == lastSaved) return
+        val location = pageLocator ?: return
         val previous = lastSaved
-        lastSaved = location
+        val position = SavedPosition(location, ui.pages, pageTable?.layout())
+        if (position == previous) return
+        lastSaved = position
         val json = location.toJSON().toString()
         val progression = location.locations.totalProgression
-        store(onError = { if (lastSaved == location) lastSaved = previous }) {
-            app.library.savePosition(bookId, json, progression)
+        val newLayout = position.layout?.takeUnless { it == previous?.layout }
+        store(onError = { if (lastSaved == position) lastSaved = previous }) {
+            app.library.savePosition(bookId, json, progression, position.pages, newLayout)
         }
     }
 
@@ -269,13 +315,36 @@ class ReaderActivity : FragmentActivity() {
         val reader = navigator ?: return
         val scale = ((ui.fontScale * 100).roundToInt() + step * 10).coerceIn(75, 200) / 100.0
         if (scale == ui.fontScale) return
-        val position = reader.currentLocator.value
+        val position = scaleAnchor ?: reader.currentLocator.value.also { scaleAnchor = it }
         ui = ui.copy(fontScale = scale)
         reader.submitPreferences(preferences(scale))
-        reader.go(position, animated = false)
+        reflow(reader, position)
+    }
+
+    private fun reflow(reader: EpubNavigatorFragment, position: Locator) {
+        paginationJob?.cancel()
+        reflowJob?.cancel()
+        saveJob?.cancel()
+        pageLocator = position
+        pageTable = null
+        ui = ui.copy(pages = null, paginationFailed = false)
+        reflowJob = lifecycleScope.launch {
+            // Let Readium submit its CSS, then seek only after the WebView has laid out the new pages.
+            awaitFrame()
+            val current = pages.webViews().firstOrNull { it.getGlobalVisibleRect(Rect()) }
+            if (current != null) withTimeoutOrNull(1_000) {
+                suspendCancellableCoroutine { continuation ->
+                    current.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+                        override fun onComplete(requestId: Long) = continuation.resume(Unit)
+                    })
+                }
+            }
+            reader.go(position, animated = false)
+        }
     }
 
     private fun saveScale() {
+        scaleAnchor = null
         val scale = ui.fontScale
         if (navigator == null || scale == savedScale) return
         val previous = savedScale
@@ -364,7 +433,6 @@ class ReaderActivity : FragmentActivity() {
 
     companion object {
         private const val bookIdExtra = "book_id"
-        private const val readerTag = "local_epub_reader"
 
         internal fun intent(context: Context, bookId: String) =
             Intent(context, ReaderActivity::class.java).putExtra(bookIdExtra, bookId)

@@ -57,15 +57,21 @@ internal class LibraryRepository(context: Context) {
         val book = database.find(id) ?: return@withLibrary null
         val file = File(directoryFor(book.id), if (book.format == BookFormat.EPUB) "source.epub" else "reader.epub")
         if (!file.isFile) return@withLibrary null
-        ReaderSource(book, file, database.fontScale())
+        ReaderSource(book, file, database.fontScale(), database.pageLayout(id))
     }
 
     fun coverFile(book: Book): File = File(directoryFor(book.id), "cover.png")
 
     suspend fun markOpened(id: String) = withLibrary { database.markOpened(id) }
 
-    suspend fun savePosition(id: String, locator: String, progression: Double?) = withLibrary {
-        database.savePosition(id, locator, progression)
+    suspend fun savePosition(
+        id: String,
+        locator: String,
+        progression: Double?,
+        pages: BookPages? = null,
+        newLayout: PageLayout? = null,
+    ) = withLibrary {
+        database.savePosition(id, locator, progression, pages, newLayout)
     }
 
     suspend fun setFontScale(scale: Double) = withLibrary { database.setFontScale(scale) }
@@ -165,5 +171,5 @@ internal class LibraryRepository(context: Context) {
         it is SQLiteFullException || (it is ErrnoException && it.errno == OsConstants.ENOSPC)
     }
 
-    data class ReaderSource(val book: Book, val file: File, val fontScale: Double)
+    data class ReaderSource(val book: Book, val file: File, val fontScale: Double, val pageLayout: PageLayout?)
 }

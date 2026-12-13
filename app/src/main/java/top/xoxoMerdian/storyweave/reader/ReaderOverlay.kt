@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.readium.r2.shared.publication.Link
 import top.xoxoMerdian.storyweave.R
+import top.xoxoMerdian.storyweave.books.BookPages
 import kotlin.math.roundToInt
 
 internal data class Chapter(val link: Link, val depth: Int)
@@ -39,9 +40,10 @@ internal data class ReaderState(
     val loading: Boolean = true,
     val openError: Boolean = false,
     val pageError: Boolean = false,
+    val paginationFailed: Boolean = false,
     val showControls: Boolean = true,
     val fontScale: Double = 1.0,
-    val progression: Double? = null,
+    val pages: BookPages? = null,
     val chapters: List<Chapter> = emptyList(),
 )
 
@@ -79,11 +81,14 @@ internal fun ReaderOverlay(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        state.progression?.let {
+                        if (!state.loading && !state.openError && !state.pageError) {
+                            val pending = if (state.paginationFailed) R.string.page_count_unavailable else R.string.paginating
                             Text(
-                                stringResource(R.string.book_progress, (it.coerceIn(0.0, 1.0) * 100).roundToInt()),
+                                state.pages?.let { stringResource(R.string.book_progress, it.current, it.total) }
+                                    ?: stringResource(pending),
                                 Modifier.padding(end = 10.dp),
                                 style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
                             )
                         }
                     }
@@ -147,7 +152,7 @@ internal fun ReaderOverlay(
             title = { Text(stringResource(R.string.reader_type_size)) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.book_progress, (state.fontScale * 100).roundToInt()))
+                    Text(stringResource(R.string.font_scale, (state.fontScale * 100).roundToInt()))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { onScale(-1) }, enabled = state.fontScale > 0.75) {
                             Text(stringResource(R.string.decrease_type))

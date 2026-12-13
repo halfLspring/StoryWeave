@@ -21,6 +21,15 @@ internal data class Book(
     val locator: String?,
     val progression: Double?,
     val lastOpenedAt: Long?,
+    val pages: BookPages? = null,
+)
+
+internal data class BookPages(val current: Int, val total: Int)
+
+internal data class PageLayout(
+    val fontScale: Double,
+    val viewport: String,
+    val chapterPages: List<Int>,
 )
 
 internal enum class ImportIssue {
