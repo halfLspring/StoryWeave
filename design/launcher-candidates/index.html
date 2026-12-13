@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StoryWeave · 图标候选</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #faf7ef; color: #202822; font: 16px/1.6 system-ui, "Microsoft YaHei", sans-serif }
+  main { margin: 0 auto; width: min(92%, 960px); padding: clamp(24px, 6vh, 66px) 0 }
+  header, .controls, .choices, .small { display: flex; align-items: center }
+  header { justify-content: space-between; flex-wrap: wrap; gap: 20px; border-bottom: 1px solid #d4dbcf; padding-bottom: 24px }
+  h1, h2, p { margin: 0 }
+  h1, h2 { font-family: Georgia, "Songti SC", SimSun, serif; line-height: 1.25 }
+  h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -1px; color: #306046; font-weight: normal }
+  h2 { font-size: clamp(18px, 2.6vw, 25px); margin-top: 22px }
+  p, summary, small { font-size: 14px; color: #536255 }
+  p { margin-top: 7px }
+  .controls { padding: 4px; border: 1px solid #cfd6c9; border-radius: 30px }
+  input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+  label { font-size: 14px; border-radius: 22px; padding: 7px 16px; cursor: pointer }
+  input:checked + label { color: #faf7ef; background: #306046 }
+  input:focus-visible + label, a:focus-visible { outline: 2px solid #306046; outline-offset: 3px }
+  main:has(#round:checked) { --radius: 50% }
+  main:has(#soft:checked) { --radius: 23% }
+  .choices { justify-content: space-between; gap: 3%; padding: clamp(34px, 7vw, 68px) 0 32px; align-items: flex-start }
+  article { flex: 1; min-width: 0; text-align: center }
+  a { display: block; width: min(90%,208px); margin: auto; border-radius: var(--radius,0) }
+  img { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--radius,0) }
+  .small { justify-content: center; align-items: end; gap: 22px; margin-top: 28px }
+  .small img { margin: 0 auto 6px }
+  .small small { font: 12px/1.5 system-ui, sans-serif; white-space: nowrap }
+  footer { border-top: 1px solid #d4dbcf; padding-top: 15px }
+  summary { cursor: pointer; padding: 10px 0; color: #306046 }
+  pre { background: #f2efe7; font: 14px/1.6 system-ui,sans-serif; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere }
+  @media (max-width: 680px) {
+    .choices p { display: none }
+    .small { flex-direction: column; align-items: center; gap: 12px }
+    h2 { margin-top: 14px }
+    label { padding: 7px 12px }
+  }
+</style>
+<main>
+  <header>
+    <div>
+      <h1>StoryWeave</h1>
+      <p>桌面图标候选　·　点击大图查看原始 PNG</p>
+    </div>
+    <div class="controls" role="radiogroup" aria-label="图标外形">
+      <input type="radio" name="mask" id="round" checked><label for="round">圆形</label>
+      <input type="radio" name="mask" id="soft"><label for="soft">圆角方形</label>
+      <input type="radio" name="mask" id="square"><label for="square">原图</label>
+    </div>
+  </header>
+  <section class="choices" aria-label="三种候选图标">
+    <article>
+      <a href="a-open-book.png" aria-label="查看展卷原图"><img src="a-open-book.png" alt="微翘的书页，摊开的一本书。"></a>
+      <h2>A · 展卷</h2>
+      <p>微翘的书页，摊开的一本书。</p>
+      <div class="small">
+        <small><img src="a-open-book.png" alt="" style="width:48px">48 px</small>
+        <small><img src="a-open-book.png" alt="" style="width:32px">32 px</small>
+      </div>
+    </article>
+    <article>
+      <a href="b-woven-bookmarks.png" aria-label="查看织语原图"><img src="b-woven-bookmarks.png" alt="两条书签交织，扣住故事的线索。"></a>
+      <h2>B · 织语</h2>
+      <p>两条书签交织，扣住故事的线索。</p>
+      <div class="small">
+        <small><img src="b-woven-bookmarks.png" alt="" style="width:48px">48 px</small>
+        <small><img src="b-woven-bookmarks.png" alt="" style="width:32px">32 px</small>
+      </div>
+    </article>
+    <article>
+      <a href="c-flowing-pages.png" aria-label="查看流页原图"><img src="c-flowing-pages.png" alt="翻动的书页，勾出一个 S。"></a>
+      <h2>C · 流页</h2>
+      <p>翻动的书页，勾出一个 S。</p>
+      <div class="small">
+        <small><img src="c-flowing-pages.png" alt="" style="width:48px">48 px</small>
+        <small><img src="c-flowing-pages.png" alt="" style="width:32px">32 px</small>
+      </div>
+    </article>
+  </section>
+  <footer>
+    <p>原图为 1254 × 1254 像素。此页模拟不同的桌面裁切方式，实际呈现取决于设备和启动器。</p>
+    <details>
+      <summary>查看三款设计的生成提示词</summary>
+      <p>使用内置 imagegen 生成。配色以森林绿 #306046 和纸白 #FAF7EF 为目标，原图色值略有浮动。</p>
+      <h2>A · 展卷</h2>
+      <pre lang="en">Use case: logo-brand
+Asset type: One finished, original, high-resolution square 1:1 Android launcher icon artwork for StoryWeave, a quiet offline book reader. Render a single symbol on full-bleed color, straight on, at 1024 by 1024 pixels.
+Subject: an open book with two gently lifted pages. A welcoming, immediately recognizable compact horizontal silhouette about 58% of canvas width, 40% of canvas height. Front view, balanced near-symmetry. Two broad ivory leaves meet at a slender but clearly open green center gutter. Each top edge rises softly outwards from the low central valley in a smooth arch. Give one upper leaf a gentle lifted sweep, as if a page is about to turn. A single shallow, substantial ivory curve just below the leaves echoes the lower book cover, separated from them by a clean green channel, with a small soft point at the spine. Emphasise the full page surfaces. Leave the pages entirely blank. No bookmark, illustrations, ruled lines or little details.
+Art direction: contemporary literary publisher's mark. Quiet, gentle and warm. Distil the idea into a few generous, confident filled shapes with smooth, subtly softened corners and beautifully resolved negative space. Crisp clean vector-like edges. No thin details. The silhouette should read clearly at 48 pixels.
+Palette: exactly two solid flat ink colors. The entire opaque canvas right through all four corners is one continuous deep forest green sRGB #306046 (RGB 48 96 70). The entire symbol is flat warm paper ivory #FAF7EF (RGB 250 247 239). All separating gaps are the same green as the field. Uniform color, no lighting whatsoever.
+Composition: visually centered at the square's midpoint with ample balanced green negative space on every side. Keep all the artwork safely inside a centered circular crop. No container shape or outline. The green square itself is the full image.
+Exclude: typography, words, captions, borders, decorative motifs, watermark, rounded app tile, circles behind the mark, presentation sheet, phone or mockup, 3-D, shadows, gradients, gloss, grain, paper texture and extra colors.</pre>
+      <h2>B · 织语</h2>
+      <pre lang="en">Use case: logo-brand
+Asset type: One finished, original, high-resolution square 1:1 Android launcher icon artwork for StoryWeave, a quiet offline book reader. Render a single symbol on full-bleed color, straight on, at 1024 by 1024 pixels.
+Subject: two broad paper bookmark ribbons ingeniously woven into one compact, upright, gently curved emblem, about 45% of canvas width and 55% of canvas height. Each broad ivory strip begins at its own softly rounded page-like top, bends diagonally across the other in a clear woven over-under pass, and ends in a straight hanging bookmark tail with a crisp broad inverted V fishtail notch cut out of its bottom. Two distinct downward-facing notched ends side by side. A short precise forest-green gap around the upper ribbon at the crossing is what makes the weave legible in two flat colors. A graceful, compact, tactile paper silhouette, balanced with a slight rhythmic asymmetry. Keep paths believable and bold. No knot ball, no chain links, no infinity symbol, no letters, no separate book, no ornamental lines.
+Art direction: contemporary literary publisher's mark. Quiet, gentle and warm. Distil the idea into a few generous, confident filled shapes with smooth, subtly softened corners and beautifully resolved negative space. Crisp clean vector-like edges. No thin details. The silhouette should read clearly at 48 pixels.
+Palette: exactly two solid flat ink colors. The entire opaque canvas right through all four corners is one continuous deep forest green sRGB #306046 (RGB 48 96 70). The entire symbol is flat warm paper ivory #FAF7EF (RGB 250 247 239). All separating gaps are the same green as the field. Uniform color, no lighting whatsoever.
+Composition: visually centered at the square's midpoint with ample balanced green negative space on every side. Keep all the artwork safely inside a centered circular crop. No container shape or outline. The green square itself is the full image.
+Exclude: typography, words, captions, borders, decorative motifs, watermark, rounded app tile, circles behind the mark, presentation sheet, phone or mockup, 3-D, shadows, gradients, gloss, grain, paper texture and extra colors.</pre>
+      <h2>C · 流页</h2>
+      <pre lang="en">Use case: logo-brand
+Asset type: One finished, original, high-resolution square 1:1 Android launcher icon artwork for StoryWeave, a quiet offline book reader. Render a single symbol on full-bleed color, straight on, at 1024 by 1024 pixels.
+Subject: a compact, flowing emblem of two broad, softly turning book pages that together suggest the shape of a graceful upright capital S. Abstract, not a typeset letter. One large upper ivory page unfurls to the right with a subtly lifted outer corner, and its 180-degree counterpart below unfurls to the left. A clear serpentine green cut between the two ivory page surfaces gives the mark its signature S rhythm. Use the contrast of near-straight page edges with long sensuous curling edges to make both leaves legible. Flat one-color paper shapes only, no depicted shading or folds. A harmoniously balanced vertical silhouette, about 44% of canvas width and 55% of canvas height. No literal printed characters, no circles, no yin-yang, no birds, no flame, no extra layers.
+Art direction: contemporary literary publisher's mark. Quiet, gentle and warm. Distil the idea into a few generous, confident filled shapes with smooth, subtly softened corners and beautifully resolved negative space. Crisp clean vector-like edges. No thin details. The silhouette should read clearly at 48 pixels.
+Palette: exactly two solid flat ink colors. The entire opaque canvas right through all four corners is one continuous deep forest green sRGB #306046 (RGB 48 96 70). The entire symbol is flat warm paper ivory #FAF7EF (RGB 250 247 239). All separating gaps are the same green as the field. Uniform color, no lighting whatsoever.
+Composition: visually centered at the square's midpoint with ample balanced green negative space on every side. Keep all the artwork safely inside a centered circular crop. No container shape or outline. The green square itself is the full image.
+Exclude: typography, words, captions, borders, decorative motifs, watermark, rounded app tile, circles behind the mark, presentation sheet, phone or mockup, 3-D, shadows, gradients, gloss, grain, paper texture and extra colors.</pre>
+    </details>
+  </footer>
+</main>
+</html>
